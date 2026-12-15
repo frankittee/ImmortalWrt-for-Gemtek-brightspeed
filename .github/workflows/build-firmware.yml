@@ -162,9 +162,10 @@ jobs:
           bash scripts/summarize-build-errors.sh build.log || true
           failed_pkg=$(grep 'ERROR:.*failed to build' build.log | head -1 | sed 's/.*ERROR: \(.*\) failed to build.*/\1/' || true)
           if [ -n "$failed_pkg" ]; then
-            echo "=== Rebuilding $failed_pkg with V=s ==="
+            retry_target="$(printf '%s' "$failed_pkg" | sed -E 's/ \[host\]$/\/host/')/compile"
+            echo "=== Rebuilding $retry_target with V=s ==="
             retry_status=0
-            make "${failed_pkg}/compile" BUILD_LOG=1 V=s -j1 2>&1 | tee build-verbose.log || retry_status=$?
+            make "$retry_target" BUILD_LOG=1 V=s -j1 2>&1 | tee build-verbose.log || retry_status=$?
             echo "=== First errors in build-verbose.log ==="
             grep -nE "error:|Error [0-9]|FAILED|Patch failed|No rule to make target" build-verbose.log | head -40 || true
             echo "=== tail of build-verbose.log ==="
@@ -181,7 +182,7 @@ jobs:
           bash scripts/check-firmware-artifacts.sh \
             --config .config \
             --directory bin/targets/airoha/an7581
-          kernel_config=$(find build_dir/target-aarch64_cortex-a53_musl/linux-airoha_an7581 -path '*/linux-*/.config' -print -quit)
+          kernel_config=$(find build_dir/target-aarch64_cortex-a53_musl/linux-airoha_an7581 -mindepth 2 -maxdepth 2 -path '*/linux-[0-9]*/.config' -print -quit)
           manifest=$(find bin/targets/airoha/an7581 -maxdepth 1 -type f -name '*manifest' -print -quit)
           test -n "$kernel_config"
           test -n "$manifest"
@@ -247,27 +248,6 @@ jobs:
             fi
           done
 
-      - name: Build release body
-        if: github.event.inputs.release_type != 'none'
-        id: release_body
-        env:
-          RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
-        run: |
-          {
-            printf '%s\n' "$RELEASE_NOTES"
-            echo ""
-            echo "---"
-            echo ""
-            echo "如果您觉得对您有帮助，请我喝杯咖啡吧，让我更有动力持续更新。"
-            echo ""
-            echo '<img width="400" height="400" alt="c6ea388c976395326514814f80d512d5" src="https://github.com/user-attachments/assets/0ac90d58-ac73-4dc1-b926-276e539e5d0f" />'
-          } > /tmp/release_body.md
-          {
-            echo "body<<EOF"
-            cat /tmp/release_body.md
-            echo "EOF"
-          } >> $GITHUB_OUTPUT
-
       - name: Verify release tag
         if: github.event.inputs.release_type != 'none'
         env:
@@ -282,7 +262,7 @@ jobs:
           tag_name: ${{ format('{0}-{1}', steps.version.outputs.date, steps.version.outputs.repo_commit) }}
           target_commitish: ${{ steps.version.outputs.repo_commit_full }}
           name: ${{ format('{0} - Gemtek {1} Build ({2})', steps.version.outputs.date, steps.version.outputs.device_model, steps.version.outputs.repo_commit) }}
-          body: ${{ steps.release_body.outputs.body }}
+          body: ${{ github.event.inputs.release_notes }}
           draft: false
           prerelease: ${{ github.event.inputs.release_type == 'prerelease' }}
           files: |

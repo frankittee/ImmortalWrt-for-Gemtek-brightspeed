@@ -33,3 +33,4 @@ src-git honk https://github.com/kenzok8/openwrt-honk.git
 #src-git helloworld https://github.com/fw876/helloworld.git;dev
 src-git --directory=luci-app-pushbot pushbot https://github.com/naoki66/luci-app-pushbot.git
 src-git --root=agent/openwrt ac_agent https://github.com/naoki66/OpenWrt_AC-Controller.git
+src-git --directory=luci-theme-aurora aurora https://github.com/eamonxg/luci-theme-aurora.git;master
